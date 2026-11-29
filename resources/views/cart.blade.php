@@ -26,10 +26,15 @@
   </tr>
   @endforeach
  </table></div>
- <div class="rowh" style="margin-top:20px">
-  <div><span class="mono" style="color:var(--mut)">Total ({{ $c['days'] }} hari)</span><br><span class="price" style="font-size:36px">Rp{{ number_format($c['total'],0,',','.') }}</span></div>
-  <form method="POST" action="{{ route('checkout') }}">@csrf<button class="btn">Checkout &amp; bayar →</button></form>
- </div>
+  <form method="POST" action="{{ route('checkout') }}" class="auth-f" style="padding:24px 0;max-width:520px">@csrf
+  <b>Data penyewa</b>
+  <label class="mono">Nama lengkap</label>
+  <input type="text" name="customer_name" value="{{ old('customer_name', $prefill['name']) }}" required maxlength="100" autocomplete="name">
+  <label class="mono">Nomor WhatsApp</label>
+  <input type="text" name="customer_phone" value="{{ old('customer_phone', $prefill['phone']) }}" placeholder="081234567890" required inputmode="tel" autocomplete="tel">
+  <div style="margin:8px 0"><span class="mono" style="color:var(--mut)">Total ({{ $c['days'] }} hari)</span><br><span class="price" style="font-size:36px">Rp{{ number_format($c['total'],0,',','.') }}</span></div>
+  <button class="btn">Checkout &amp; bayar →</button>
+ </form>
  <p class="mono" style="color:var(--mut)">Pembayaran via DOKU (QRIS, e-wallet, virtual account, dan metode lain yang aktif), berlaku 30 menit. Setelah dibayar, pesanan menunggu konfirmasi admin.</p>
 @endif
 </div>

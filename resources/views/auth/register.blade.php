@@ -1,14 +1,11 @@
 <x-guest-layout>
 <div class="auth">
  <div class="auth-l"><div><p class="mono">Daftar</p><h1 class="big">Mulai<br>sewa.</h1></div>@include('partials.lens',['w'=>240])</div>
- <form method="POST" action="{{ route('register') }}" class="auth-f">@csrf
+ <div class="auth-f">
   @foreach($errors->all() as $m)<p class="err">{{ $m }}</p>@endforeach
-  <label class="mono">Nama</label><input type="text" name="name" value="{{ old('name') }}" required autofocus>
-  <label class="mono">Email</label><input type="email" name="email" value="{{ old('email') }}" required>
-  <label class="mono">Password</label><input type="password" name="password" required>
-  <label class="mono">Konfirmasi password</label><input type="password" name="password_confirmation" required>
-  <button class="btn">Buat akun →</button>
+  <p>Buat akun lewat Auth0 dengan email aktif. Auth0 akan mengirim link verifikasi ke email Anda. Setelah mengklik link itu, masuk kembali ke FrameRent.</p>
+  <a class="btn" href="{{ route('auth0.redirect', ['mode' => 'signup']) }}" style="text-align:center">Daftar dengan Auth0 →</a>
   <p class="mono">Sudah punya akun? <a href="{{ route('login') }}" style="color:inherit">Masuk</a></p>
- </form>
+ </div>
 </div>
 </x-guest-layout>

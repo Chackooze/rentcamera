@@ -13,10 +13,19 @@ class Order extends Model {
         'returned' => 'Selesai',
         'cancelled' => 'Dibatalkan',
     ];
-    protected $fillable = ['user_id', 'code', 'start_date', 'end_date', 'total', 'status', 'qr_url', 'qr_string', 'midtrans_id', 'expires_at', 'paid_at'];
-    protected $casts = ['start_date' => 'date', 'end_date' => 'date', 'expires_at' => 'datetime', 'paid_at' => 'datetime'];
+    protected $fillable = ['user_id', 'code', 'start_date', 'end_date', 'total', 'status', 'qr_url', 'qr_string', 'midtrans_id', 'expires_at', 'paid_at', 'customer_name', 'customer_phone', 'cancelled_at'];
+    protected $casts = ['start_date' => 'date', 'end_date' => 'date', 'expires_at' => 'datetime', 'paid_at' => 'datetime', 'cancelled_at' => 'datetime'];
 
     public function user() { return $this->belongsTo(User::class); }
+
+    public function phoneLocal(): string { return $this->customer_phone ? '0' . substr($this->customer_phone, 2) : ''; }
+    public function waUrl(): ?string { return $this->customer_phone ? 'https://wa.me/' . $this->customer_phone : null; }
+
+    // Pesanan belum dibayar yang sudah lewat batas waktu dibatalkan otomatis
+    public static function expireStale(): void {
+        static::where('status', 'pending_payment')->where('expires_at', '<', now()->subMinutes(2))
+            ->update(['status' => 'cancelled', 'cancelled_at' => now()]);
+    }
     public function items() { return $this->hasMany(OrderItem::class); }
     public function label(): string { return self::LABELS[$this->status] ?? $this->status; }
 

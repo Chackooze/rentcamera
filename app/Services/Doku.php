@@ -41,7 +41,7 @@ class Doku {
             'order' => ['amount' => (int) $o->total, 'invoice_number' => $o->code, 'currency' => 'IDR',
                 'callback_url' => route('orders.show', $o), 'auto_redirect' => true],
             'payment' => ['payment_due_date' => 30],
-            'customer' => ['id' => (string) $o->user_id, 'name' => $o->user->name, 'email' => $o->user->email],
+            'customer' => ['id' => (string) $o->user_id, 'name' => $o->customer_name ?: $o->user->name, 'email' => $o->user->email],
         ];
         if (str_starts_with(url('/'), 'https://')) $p['additional_info'] = ['override_notification_url' => url('/doku/notification')];
         $json = json_encode($p, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

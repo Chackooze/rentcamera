@@ -13,10 +13,26 @@ class AdminController extends Controller {
     }
 
     public function dashboard() {
+        Order::expireStale();
+        $paid = ['waiting_confirmation', 'approved', 'returned'];
+        $q = fn () => Order::whereIn('status', $paid);
+        $income = [
+            'total' => $q()->sum('total'),
+            'today' => $q()->whereDate('paid_at', today())->sum('total'),
+            'month' => $q()->whereYear('paid_at', now()->year)->whereMonth('paid_at', now()->month)->sum('total'),
+            'count' => $q()->count(),
+        ];
+        $rows = $q()->where('paid_at', '>=', now()->startOfMonth()->subMonths(5))->get(['paid_at', 'total']);
+        $monthly = collect(range(5, 0))->map(function ($i) use ($rows) {
+            $m = now()->startOfMonth()->subMonths($i);
+            $g = $rows->filter(fn ($o) => $o->paid_at->format('Y-m') === $m->format('Y-m'));
+            return ['label' => $m->format('M Y'), 'n' => $g->count(), 'sum' => $g->sum('total')];
+        });
         return view('admin.dashboard', [
-            'items' => Equipment::orderBy('category')->orderBy('name')->get(),
-            'orders' => Order::with('user', 'items.equipment')->whereNotIn('status', ['pending_payment', 'cancelled'])->latest()->take(30)->get(),
+            'items' => Equipment::orderBy('category')->orderBy('name')->get()->each(fn ($i) => $i->free = $i->availableOn(today()->toDateString())),
+            'orders' => Order::with('user', 'items.equipment')->whereIn('status', ['waiting_confirmation', 'approved', 'returned', 'rejected'])->latest('paid_at')->take(50)->get(),
             'waiting' => Order::where('status', 'waiting_confirmation')->count(),
+            'income' => $income, 'monthly' => $monthly,
         ]);
     }
     public function midtransCheck() { return back()->with('mt', Doku::ping()); }

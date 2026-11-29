@@ -1,14 +1,17 @@
 <x-app-layout>
 <div class="sec" style="padding:32px 20px 56px;max-width:760px">
+ @if($errors->any())<div class="bg-red-100 p-3" style="margin-bottom:12px">{{ $errors->first() }}</div>@endif
  <span class="st st-{{ $order->status }}">{{ $order->label() }}</span>
  <h1 class="big" style="font-size:clamp(36px,6vw,72px)">{{ $order->code }}</h1>
  <p class="mono">{{ $order->start_date->format('d M Y') }} → {{ $order->end_date->format('d M Y') }}</p>
+ @if($order->customer_name)<p class="mono" style="color:var(--mut)">{{ $order->customer_name }} · WhatsApp {{ $order->phoneLocal() }}</p>@endif
 
  @if($order->status==='pending_payment')
   <div class="cell" style="margin:20px 0">
    <b>Selesaikan pembayaran</b>
    <span class="mono">Berlaku <b id="cd">30:00</b> · Total Rp{{ number_format($order->total,0,',','.') }}</span>
    @if($order->qr_url)<a class="btn" href="{{ $order->qr_url }}">Bayar sekarang (DOKU) →</a>@endif
+   <form method="POST" action="{{ route('orders.cancel', $order) }}" onsubmit="return confirm('Batalkan pesanan ini?')">@csrf<button class="btn o">Batalkan pesanan</button></form>
    <span class="mono" style="color:var(--mut)">Pilih metode di halaman DOKU. Halaman ini otomatis berubah setelah pembayaran diterima.</span>
   </div>
  @elseif($order->status==='waiting_confirmation')

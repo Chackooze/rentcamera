@@ -5,10 +5,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 class RentalController extends Controller {
-    public function dashboard() {
+    public function dashboard(Request $r) {
         if (auth()->user()->role === 'admin') return redirect()->route('admin.dashboard');
-        $orders = Order::with('items.equipment')->where('user_id', auth()->id())->latest()->get();
-        return view('dashboard', compact('orders'));
+        Order::expireStale();
+        $tabs = ['unpaid' => ['Belum dibayar', ['pending_payment']], 'paid' => ['Sudah dibayar', ['waiting_confirmation', 'approved']],
+            'done' => ['Selesai', ['returned']], 'cancelled' => ['Dibatalkan', ['cancelled', 'rejected']]];
+        $tab = array_key_exists((string) $r->query('tab'), $tabs) ? $r->query('tab') : 'unpaid';
+        $all = Order::with('items.equipment')->where('user_id', auth()->id())->latest()->get();
+        $counts = collect($tabs)->map(fn ($t) => $all->whereIn('status', $t[1])->count());
+        $orders = $all->whereIn('status', $tabs[$tab][1]);
+        return view('dashboard', compact('orders', 'tabs', 'tab', 'counts'));
     }
 
     public function catalog(Request $r) {

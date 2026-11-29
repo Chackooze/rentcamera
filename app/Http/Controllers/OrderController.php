@@ -7,18 +7,25 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class OrderController extends Controller {
-    public function checkout() {
+    public function checkout(Request $r) {
         $c = CartController::summary();
         abort_if(! $c['lines'], 404);
+        $r->merge(['customer_phone' => preg_replace('/[\s\-\.]/', '', (string) $r->input('customer_phone'))]);
+        $v = $r->validate([
+            'customer_name' => ['required', 'string', 'max:100'],
+            'customer_phone' => ['required', 'regex:/^(\+?62|0)8[0-9]{8,12}$/'],
+        ], ['customer_phone.regex' => 'Nomor WhatsApp tidak valid. Contoh: 081234567890.']);
+        $phone = '62' . preg_replace('/^(62|0)/', '', preg_replace('/\D+/', '', $v['customer_phone']));
         if ($p = Doku::problem()) return back()->withErrors(['doku' => $p]);
         if ($c['days'] > 30) return back()->withErrors(['d' => 'Maksimal sewa 30 hari.']);
 
-        $order = DB::transaction(function () use ($c) {
+        $order = DB::transaction(function () use ($c, $v, $phone) {
             Equipment::whereIn('id', collect($c['lines'])->pluck('eq.id'))->lockForUpdate()->get();
             foreach ($c['lines'] as $l)
                 if ($l['eq']->availableBetween($c['s'], $c['e']) < $l['qty']) return null;
             $o = Order::create(['user_id' => auth()->id(), 'code' => 'FR-' . now()->format('ymd') . '-' . Str::upper(Str::random(5)),
-                'start_date' => $c['s'], 'end_date' => $c['e'], 'total' => $c['total'], 'expires_at' => now()->addMinutes(30)]);
+                'start_date' => $c['s'], 'end_date' => $c['e'], 'total' => $c['total'], 'expires_at' => now()->addMinutes(30),
+                'customer_name' => $v['customer_name'], 'customer_phone' => $phone]);
             foreach ($c['lines'] as $l)
                 $o->items()->create(['equipment_id' => $l['eq']->id, 'qty' => $l['qty'], 'price' => $l['eq']->price_per_day]);
             return $o;
@@ -52,6 +59,18 @@ class OrderController extends Controller {
             try { $order->syncDoku(Doku::status($order->code)); } catch (\Throwable) {}
         }
         return ['status' => $order->status, 'label' => $order->label()];
+    }
+
+    // Pembatalan oleh user: hanya untuk pesanan yang belum dibayar
+    public function cancel(Order $order) {
+        abort_unless($order->user_id === auth()->id(), 403);
+        if ($order->status === 'pending_payment') {
+            try { $order->syncDoku(Doku::status($order->code)); } catch (\Throwable) {}   // pastikan belum dibayar
+        }
+        $n = Order::where('id', $order->id)->where('status', 'pending_payment')->update(['status' => 'cancelled', 'cancelled_at' => now()]);
+        return $n
+            ? redirect()->route('dashboard', ['tab' => 'cancelled'])->with('ok', 'Pesanan dibatalkan.')
+            : back()->withErrors(['cancel' => 'Pesanan sudah dibayar, jadi tidak bisa dibatalkan di sini. Hubungi admin untuk pembatalan dan pengembalian dana.']);
     }
 
     // Notifikasi pembayaran dari DOKU

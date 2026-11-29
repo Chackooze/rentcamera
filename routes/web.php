@@ -32,10 +32,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/checkout', [OrderController::class, 'checkout'])->name('checkout');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::get('/orders/{order}/status', [OrderController::class, 'status'])->name('orders.status');
-
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
 
     Route::prefix('admin')->name('admin.')->middleware(AdminOnly::class)->group(function () {
         Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
@@ -43,6 +40,11 @@ Route::middleware('auth')->group(function () {
         Route::post('midtrans-check', [AdminController::class, 'midtransCheck'])->name('midtrans');
         Route::patch('orders/{order}', [AdminController::class, 'status'])->name('orders.status');
     });
+});
+
+// Profil hanya butuh login (boleh memperbaiki email sebelum terverifikasi)
+Route::middleware('auth')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
 });
 
 require __DIR__ . '/auth.php';

@@ -18,7 +18,11 @@ class CartController extends Controller {
         return compact('lines', 's', 'e', 'days', 'total');
     }
 
-    public function index() { return view('cart', ['c' => self::summary()]); }
+    public function index() {
+        $last = \App\Models\Order::where('user_id', auth()->id())->whereNotNull('customer_phone')->latest()->first();
+        return view('cart', ['c' => self::summary(),
+            'prefill' => ['name' => $last->customer_name ?? auth()->user()->name, 'phone' => $last ? $last->phoneLocal() : '']]);
+    }
 
     public function add(Request $r) {
         $v = $r->validate(['equipment_id' => 'required|exists:equipment,id', 'qty' => 'required|integer|min:1|max:99',
