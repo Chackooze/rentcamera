@@ -1,5 +1,5 @@
 <header class="tb">
- <div class="l"><a href="/" class="logo">FRAMERENT</a><span class="mono" id="clk">--:--</span></div>
+ <div class="l"><a href="{{ url('/') }}" class="logo">FRAMERENT</a><span class="mono" id="clk">--:--</span></div>
  <nav class="mono">
  @auth
   <a href="{{ route('catalog') }}">Katalog</a><a href="{{ route('dashboard') }}">Dashboard</a>
@@ -7,12 +7,12 @@
   @if(auth()->user()->role==='admin')<a href="{{ route('admin.dashboard') }}">Admin</a>@endif
   <a href="{{ route('profile.edit') }}">Profil</a>
  @else
-  <a href="/#gear">Peralatan</a><a href="{{ route('login') }}">Masuk</a>
+  <a href="{{ url('/') }}#gear">Peralatan</a>
  @endauth
  </nav>
  <div class="r">
  @auth<form method="POST" action="{{ route('logout') }}">@csrf<button class="chip">Keluar</button></form>
- @else<a class="chip" href="{{ route('register') }}">Daftar</a>@endauth
+ @else<a class="chip" href="{{ route('login') }}">Masuk</a>@endauth
  </div>
 </header>
 @auth

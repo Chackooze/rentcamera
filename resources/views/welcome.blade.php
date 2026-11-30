@@ -7,7 +7,7 @@
 <div class="sec">
  <div class="rowh">
   <span class="mono">Sewa kamera, lensa, lighting, tripod &amp; grip</span>
-  <span style="display:flex;gap:8px"><a class="btn" href="{{ route('register') }}">Mulai sewa →</a><a class="btn o" href="{{ route('login') }}">Masuk</a></span>
+  <span style="display:flex;gap:8px"><a class="btn" href="{{ route('login') }}">Masuk →</a></span>
  </div>
  <div class="rowh" id="gear"><span class="mono">Pilih peralatan anda</span><span class="mono">{{ $cats->sum('n') }} item</span></div>
  <div class="cells">
