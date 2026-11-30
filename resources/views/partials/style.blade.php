@@ -83,6 +83,22 @@ img.inline,.thumb{display:inline-block}
 .st.ok{background:var(--ok-bg);color:var(--ok)}.st.warn{background:var(--warn-bg);color:var(--warn)}
 .st.bad{background:var(--bad-bg);color:var(--bad)}.st.info{background:var(--info-bg);color:var(--info)}
 .st.neutral{background:var(--soft);color:var(--mut)}
+.st.dark{background:var(--ink);color:#fff}
+
+/* ---------- Bukti foto ---------- */
+.proofs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:10px}
+.proof{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:#fff;display:flex;flex-direction:column}
+.proof a{display:block;aspect-ratio:4/3;background:var(--soft)}
+.proof img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .2s}
+.proof a:hover img{opacity:.9}
+.proof div{padding:12px 14px;font-size:14px;display:flex;flex-direction:column;gap:4px}
+.proof.empty-proof a{display:grid;place-items:center;color:var(--mut);font-size:14px;text-decoration:none}
+.upload{position:relative;border:1.5px dashed #cfcfd4;border-radius:14px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;cursor:pointer;background:#fafafb;transition:border-color .15s,background .15s}
+.upload:hover{border-color:var(--ink);background:#fff}
+.upload input{position:absolute;width:1px;height:1px;opacity:0}
+.upload img{max-height:260px;max-width:100%;border-radius:10px;object-fit:contain}
+.upload b{font-size:15px}
+.mini{width:48px;height:36px;border-radius:6px;object-fit:cover;display:inline-block;vertical-align:middle;border:1px solid var(--line)}
 
 /* ---------- Hero & landing ---------- */
 .hero{position:relative;display:grid;place-items:center;min-height:min(62vh,560px);overflow:hidden;padding:24px 0}
@@ -184,6 +200,8 @@ img.inline,.thumb{display:inline-block}
 .table th{text-align:left;font:600 12px 'Inter';color:var(--mut);text-transform:uppercase;letter-spacing:.04em;padding:12px 16px;border-bottom:1px solid var(--line);background:#fafafb;white-space:nowrap}
 .table td{padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:top}
 .table tr:last-child td{border-bottom:0}
+.table .st{white-space:normal;height:auto;min-height:26px;padding:4px 10px;line-height:1.3}
+.table th,.table td{padding-left:12px;padding-right:12px}
 .table tr{transition:background .15s}
 .table tbody tr:hover{background:#fafafb}
 .thumb{width:40px;height:40px;border-radius:8px;object-fit:cover;background:var(--soft);vertical-align:middle;margin-right:10px}
@@ -205,7 +223,7 @@ img.inline,.thumb{display:inline-block}
 .order-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .order .note{font-size:14px;color:var(--ink-2);margin:0}
 .order-actions{display:flex;gap:8px;margin-top:auto;padding-top:6px;flex-wrap:wrap}
-.progress{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:24px 0;padding:0}
+.progress{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:24px 0;padding:0}
 .progress li{list-style:none;display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--mut)}
 .progress li i{height:4px;border-radius:4px;background:var(--line);display:block}
 .progress li.done{color:var(--ink)}.progress li.done i{background:var(--ink)}
@@ -284,7 +302,7 @@ img.inline,.thumb{display:inline-block}
  .cta{padding:32px 24px}
  .line{grid-template-columns:64px 1fr}.line-media{width:64px;height:64px}
  .line-right{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
- .progress{grid-template-columns:repeat(2,1fr)}
+ .progress{gap:6px}.progress li{font-size:11px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.js .reveal{opacity:1;transform:none}}
 </style>

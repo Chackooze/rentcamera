@@ -8,7 +8,7 @@ class RentalController extends Controller {
     public function dashboard(Request $r) {
         if (auth()->user()->role === 'admin') return redirect()->route('admin.dashboard');
         Order::expireStale();
-        $tabs = ['unpaid' => ['Belum dibayar', ['pending_payment']], 'paid' => ['Sudah dibayar', ['waiting_confirmation', 'approved']],
+        $tabs = ['unpaid' => ['Belum dibayar', ['pending_payment']], 'paid' => ['Sudah dibayar', ['waiting_confirmation', 'approved', 'picked_up', 'return_pending']],
             'done' => ['Selesai', ['returned']], 'cancelled' => ['Dibatalkan', ['cancelled', 'rejected']]];
         $tab = array_key_exists((string) $r->query('tab'), $tabs) ? $r->query('tab') : 'unpaid';
         $all = Order::with('items.equipment')->where('user_id', auth()->id())->latest()->get();

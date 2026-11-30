@@ -52,6 +52,33 @@
     input.addEventListener('change', function () { set(+input.value); });
   });
 
+  // Foto bukti: pratinjau + diperkecil otomatis sebelum diunggah (hemat kuota & lolos batas upload hosting)
+  document.querySelectorAll('input[type=file][data-compress]').forEach(function (inp) {
+    var prev = document.getElementById(inp.dataset.preview), hint = document.getElementById(inp.dataset.hint);
+    var btn = inp.form && inp.form.querySelector('button:not([type=button])');
+    inp.addEventListener('change', function () {
+      var f = inp.files && inp.files[0];
+      if (!f || f.type.indexOf('image/') !== 0) return;
+      var url = URL.createObjectURL(f);
+      if (prev) { prev.src = url; prev.hidden = false; }
+      if (hint) hint.textContent = f.name + ' · ketuk untuk mengganti';
+      if (!window.DataTransfer || f.size < 1500000) return;
+      if (btn) btn.disabled = true;
+      var img = new Image();
+      img.onload = function () {
+        var s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(function (b) {
+          if (b && b.size < f.size) { var dt = new DataTransfer(); dt.items.add(new File([b], 'bukti.jpg', {type: 'image/jpeg'})); inp.files = dt.files; }
+          if (btn) btn.disabled = false;
+        }, 'image/jpeg', 0.85);
+      };
+      img.onerror = function () { if (btn) btn.disabled = false; };
+      img.src = url;
+    });
+  });
+
   // Tanggal selesai tidak boleh sebelum tanggal mulai
   document.querySelectorAll('[data-start]').forEach(function (s) {
     var e = document.getElementById(s.dataset.start);

@@ -14,7 +14,7 @@ class AdminController extends Controller {
 
     public function dashboard() {
         Order::expireStale();
-        $paid = ['waiting_confirmation', 'approved', 'returned'];
+        $paid = Order::PAID;
         $q = fn () => Order::whereIn('status', $paid);
         $income = [
             'total' => $q()->sum('total'),
@@ -30,8 +30,9 @@ class AdminController extends Controller {
         });
         return view('admin.dashboard', [
             'items' => Equipment::orderBy('category')->orderBy('name')->get()->each(fn ($i) => $i->free = $i->availableOn(today()->toDateString())),
-            'orders' => Order::with('user', 'items.equipment')->whereIn('status', ['waiting_confirmation', 'approved', 'returned', 'rejected'])->latest('paid_at')->take(50)->get(),
+            'orders' => Order::with('user', 'items.equipment')->whereIn('status', array_merge(Order::PAID, ['rejected']))->latest('paid_at')->take(50)->get(),
             'waiting' => Order::where('status', 'waiting_confirmation')->count(),
+            'returning' => Order::where('status', 'return_pending')->count(),
             'income' => $income, 'monthly' => $monthly,
         ]);
     }
@@ -66,10 +67,13 @@ class AdminController extends Controller {
     }
 
     public function status(Request $r, Order $order) {
-        $new = $r->validate(['status' => 'required|in:approved,rejected,returned'])['status'];
-        $ok = ['waiting_confirmation' => ['approved', 'rejected'], 'approved' => ['returned']];
+        $new = $r->validate(['status' => 'required|in:approved,rejected,returned,picked_up'])['status'];
+        // Alur: dibayar → disetujui → (penyewa upload foto ambil) → dipinjam → (penyewa upload foto kembali) → dicek admin → selesai
+        $ok = ['waiting_confirmation' => ['approved', 'rejected'], 'return_pending' => ['returned', 'picked_up']];
         abort_unless(in_array($new, $ok[$order->status] ?? []), 422);
-        $order->update(['status' => $new]);
-        return back();
+        $order->update(['status' => $new] + ($new === 'returned' ? ['returned_at' => now()] : []));
+        $msg = ['approved' => 'Pesanan disetujui.', 'rejected' => 'Pesanan ditolak.', 'returned' => 'Pesanan selesai, alat sudah kembali.',
+            'picked_up' => 'Penyewa diminta mengirim ulang foto pengembalian.'][$new];
+        return back()->with('ok', $msg);
     }
 }

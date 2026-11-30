@@ -4,6 +4,7 @@ use App\Models\{Equipment, Order};
 use App\Services\Doku;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class OrderController extends Controller {
@@ -71,6 +72,53 @@ class OrderController extends Controller {
         return $n
             ? redirect()->route('dashboard', ['tab' => 'cancelled'])->with('ok', 'Pesanan dibatalkan.')
             : back()->withErrors(['cancel' => 'Pesanan sudah dibayar, jadi tidak bisa dibatalkan di sini. Hubungi admin untuk pembatalan dan pengembalian dana.']);
+    }
+
+    // ---------- Bukti foto pengambilan & pengembalian ----------
+    private function proofInput(Request $r): array {
+        return $r->validate([
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+            'note' => ['nullable', 'string', 'max:300'],
+        ], [
+            'photo.required' => 'Pilih atau ambil foto alat terlebih dahulu.',
+            'photo.image' => 'File harus berupa foto (JPG, PNG, atau WebP).',
+            'photo.mimes' => 'File harus berupa foto (JPG, PNG, atau WebP).',
+            'photo.max' => 'Ukuran foto maksimal 8 MB.',
+            'photo.uploaded' => 'Foto gagal diunggah. Coba lagi dengan foto yang lebih kecil.',
+        ]);
+    }
+
+    public function pickup(Request $r, Order $order) {
+        abort_unless($order->user_id === auth()->id(), 403);
+        if ($order->status !== 'approved') return back()->withErrors(['photo' => 'Pesanan ini tidak sedang menunggu pengambilan.']);
+        if (today()->lt($order->start_date)) return back()->withErrors(['photo' => 'Alat baru bisa diambil mulai ' . $order->start_date->format('d/m/Y') . '.']);
+        $v = $this->proofInput($r);
+        $path = $r->file('photo')->store('proofs', 'local');
+        $n = Order::where('id', $order->id)->where('status', 'approved')
+            ->update(['status' => 'picked_up', 'pickup_photo' => $path, 'pickup_note' => $v['note'] ?? null, 'picked_up_at' => now()]);
+        if (! $n) { Storage::disk('local')->delete($path); return back(); }
+        return back()->with('ok', 'Bukti pengambilan terkirim. Selamat syuting!');
+    }
+
+    public function giveBack(Request $r, Order $order) {
+        abort_unless($order->user_id === auth()->id(), 403);
+        if ($order->status !== 'picked_up') return back()->withErrors(['photo' => 'Pesanan ini tidak sedang dipinjam.']);
+        $v = $this->proofInput($r);
+        $old = $order->return_photo;
+        $path = $r->file('photo')->store('proofs', 'local');
+        $n = Order::where('id', $order->id)->where('status', 'picked_up')
+            ->update(['status' => 'return_pending', 'return_photo' => $path, 'return_note' => $v['note'] ?? null, 'return_submitted_at' => now()]);
+        if (! $n) { Storage::disk('local')->delete($path); return back(); }
+        if ($old) Storage::disk('local')->delete($old);   // foto lama saat admin meminta foto ulang
+        $order->refresh()->telegram("📦 Alat dikembalikan\nKode: {$order->code}\nPenyewa: " . ($order->customer_name ?: $order->user->name) . "\nCek foto pengembalian di dashboard admin.");
+        return back()->with('ok', 'Bukti pengembalian terkirim. Admin akan mengecek alatnya.');
+    }
+
+    public function photo(Order $order, string $type) {
+        $this->authorizeOrder($order);
+        $f = match ($type) { 'pickup' => $order->pickup_photo, 'return' => $order->return_photo, default => null };
+        abort_unless($f && Storage::disk('local')->exists($f), 404);
+        return response()->file(Storage::disk('local')->path($f), ['Cache-Control' => 'private, max-age=3600']);
     }
 
     // Notifikasi pembayaran dari DOKU

@@ -13,8 +13,12 @@ class Equipment extends Model {
     public function orderItems() { return $this->hasMany(OrderItem::class); }
 
     public function availableOn(string $d): int {
+        // Alat yang terlambat dikembalikan tetap dihitung terpakai sampai admin menyelesaikan pesanannya
+        $late = $d <= today()->toDateString();
         $used = $this->orderItems()->whereHas('order', fn ($q) => $q->holding()
-            ->whereDate('start_date', '<=', $d)->whereDate('end_date', '>=', $d))->sum('qty');
+            ->whereDate('start_date', '<=', $d)
+            ->where(fn ($q) => $q->whereDate('end_date', '>=', $d)
+                ->when($late, fn ($q) => $q->orWhereIn('status', ['picked_up', 'return_pending']))))->sum('qty');
         return max(0, $this->stock - $used);
     }
 

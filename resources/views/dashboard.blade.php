@@ -7,8 +7,10 @@
  $notes = [
   'pending_payment' => 'Selesaikan pembayaran supaya pesanan diproses.',
   'waiting_confirmation' => 'Pembayaran diterima. Admin sedang mengecek pesananmu.',
-  'approved' => 'Pesanan disetujui, alat sudah dapat diambil. Tunjukkan kode pesanan saat pengambilan.',
-  'returned' => 'Alat sudah dikembalikan. Terima kasih sudah menyewa!',
+  'approved' => 'Pesanan disetujui, alat sudah dapat diambil. Kirim foto bukti saat menerima alat.',
+  'picked_up' => 'Alat sedang kamu pinjam. Saat mengembalikan, kirim foto bukti pengembalian.',
+  'return_pending' => 'Foto pengembalian terkirim. Admin sedang mengecek kondisi alat.',
+  'returned' => 'Alat sudah dikembalikan dan dicek admin. Terima kasih sudah menyewa!',
   'cancelled' => 'Pesanan dibatalkan dan tidak ditagih.',
   'rejected' => 'Pesanan ditolak. Admin akan menghubungimu soal pengembalian dana.',
  ];
@@ -58,6 +60,11 @@
      @if($o->status === 'pending_payment')
       <a class="btn sm" href="{{ route('orders.show', $o) }}">Bayar sekarang</a>
       <form method="POST" action="{{ route('orders.cancel', $o) }}" data-confirm="Batalkan pesanan {{ $o->code }}?">@csrf<button class="btn sm danger">Batalkan</button></form>
+     @elseif($o->status === 'approved')
+      <a class="btn sm" href="{{ route('orders.show', $o) }}">Ambil alat & kirim foto</a>
+     @elseif($o->status === 'picked_up')
+      <a class="btn sm" href="{{ route('orders.show', $o) }}">Kembalikan alat</a>
+      @if($o->isLate())<span class="st bad">Terlambat</span>@endif
      @else
       <a class="btn sm ghost" href="{{ route('orders.show', $o) }}">Lihat detail</a>
      @endif

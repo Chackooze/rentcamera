@@ -13,14 +13,15 @@
 
 <div class="wrap" style="padding-bottom:64px">
  @if($errors->any())<div class="alert bad" style="margin-bottom:16px">{{ $errors->first() }}</div>@endif
- @if($waiting)<div class="alert warn" style="margin-bottom:16px">🔔 <b>{{ $waiting }} pesanan</b> sudah dibayar dan menunggu konfirmasimu.</div>@endif
+ @if($waiting)<div class="alert warn" style="margin-bottom:12px">🔔 <b>{{ $waiting }} pesanan</b> sudah dibayar dan menunggu konfirmasimu.</div>@endif
+ @if($returning ?? 0)<div class="alert info" style="margin-bottom:16px">📦 <b>{{ $returning }} pengembalian</b> menunggu dicek. Cocokkan foto pengembalian dengan foto saat diambil.</div>@endif
 
  <div class="kpis">
   @foreach([['Total pendapatan', $rp($income['total'])], ['Bulan ini', $rp($income['month'])], ['Hari ini', $rp($income['today'])], ['Transaksi dibayar', $income['count']]] as [$k, $v])
    <div class="kpi reveal"><span class="mono muted">{{ $k }}</span><b>{{ $v }}</b></div>
   @endforeach
  </div>
- <p class="hint" style="margin-top:10px">Dihitung dari pesanan yang sudah dibayar (menunggu konfirmasi, disetujui, selesai). Pesanan ditolak tidak dihitung.</p>
+ <p class="hint" style="margin-top:10px">Dihitung dari semua pesanan yang sudah dibayar, termasuk yang sedang dipinjam. Pesanan ditolak tidak dihitung.</p>
 
  <div class="sub"><h2>Pendapatan 6 bulan terakhir</h2></div>
  <div class="table-wrap"><table class="table">
@@ -33,26 +34,36 @@
   <span class="hint">Data pribadi hanya untuk keperluan layanan sewa.</span>
  </div>
  <div class="table-wrap"><table class="table">
-  <thead><tr><th>Pesanan</th><th>Penyewa</th><th>Alat</th><th>Periode</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead>
+  <thead><tr><th>Pesanan</th><th>Penyewa</th><th>Alat</th><th>Periode</th><th>Status</th><th>Bukti foto</th><th>Aksi</th></tr></thead>
   <tbody>
   @forelse($orders as $o)
    <tr>
-    <td style="white-space:nowrap"><b>{{ $o->code }}</b><br><span class="muted" style="font-size:13px">{{ $o->paid_at ? 'Dibayar ' . $o->paid_at->locale('id')->translatedFormat('j M, H:i') : '' }}</span></td>
+    <td style="white-space:nowrap"><a class="link" href="{{ route('orders.show', $o) }}"><b>{{ $o->code }}</b></a><br><b>{{ $rp($o->total) }}</b><br><span class="muted" style="font-size:13px">{{ $o->paid_at ? 'Dibayar ' . $o->paid_at->locale('id')->translatedFormat('j M, H:i') : '' }}</span></td>
     <td><b>{{ $o->customer_name ?: $o->user->name }}</b><br>
-     @if($o->waUrl())<a class="link" href="{{ $o->waUrl() }}" target="_blank" rel="noopener">WA {{ $o->phoneLocal() }}</a><br>@endif
+     @if($o->waUrl())<a class="link" style="white-space:nowrap" href="{{ $o->waUrl() }}" target="_blank" rel="noopener">WA {{ $o->phoneLocal() }}</a><br>@endif
      <span class="muted" style="font-size:13px">{{ $o->user->email }}</span></td>
-    <td>@foreach($o->items as $it){{ $it->equipment->name }} ×{{ $it->qty }}<br>@endforeach</td>
-    <td style="white-space:nowrap">{{ $periode($o->start_date, $o->end_date) }}
-     @if($o->status === 'approved' && today()->between($o->start_date, $o->end_date))<br><span class="st info" style="margin-top:6px">Sedang dipinjam</span>@endif</td>
-    <td style="white-space:nowrap">{{ $rp($o->total) }}</td>
+    <td style="min-width:170px">@foreach($o->items as $it){{ $it->equipment->name }} ×{{ $it->qty }}<br>@endforeach</td>
+    <td style="min-width:110px">{{ $periode($o->start_date, $o->end_date) }}
+     @if($o->isLate())<br><span class="st bad" style="margin-top:6px">Terlambat</span>@endif</td>
     <td>@include('partials.status', ['st' => $o->status])</td>
+    <td style="white-space:nowrap">
+     @foreach(['pickup' => 'Ambil', 'return' => 'Kembali'] as $type => $cap)
+      @if($o->photoUrl($type))<a href="{{ $o->photoUrl($type) }}" target="_blank" rel="noopener" title="Foto saat {{ strtolower($cap) }}" style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;margin-right:6px;text-decoration:none;font-size:11px;color:var(--mut)"><img class="mini" src="{{ $o->photoUrl($type) }}" alt="Foto {{ strtolower($cap) }}" loading="lazy">{{ $cap }}</a>@endif
+     @endforeach
+     @if(! $o->photoUrl('pickup') && ! $o->photoUrl('return'))<span class="muted">—</span>@endif
+    </td>
     <td>
-     <form method="POST" action="{{ route('admin.orders.status', $o) }}" class="row" style="flex-wrap:nowrap;gap:8px">@csrf @method('PATCH')
+     <form method="POST" action="{{ route('admin.orders.status', $o) }}" class="stack" style="gap:6px;min-width:132px">@csrf @method('PATCH')
       @if($o->status === 'waiting_confirmation')
        <button name="status" value="approved" class="btn sm">Setujui</button>
        <button name="status" value="rejected" class="btn sm danger" onclick="return confirm('Tolak pesanan ini? Pengembalian dana dilakukan manual lewat dashboard DOKU.')">Tolak</button>
+      @elseif($o->status === 'return_pending')
+       <button name="status" value="returned" class="btn sm">Selesai, alat lengkap</button>
+       <button name="status" value="picked_up" class="btn sm ghost" onclick="return confirm('Minta penyewa mengirim ulang foto pengembalian?')">Minta foto ulang</button>
       @elseif($o->status === 'approved')
-       <button name="status" value="returned" class="btn sm ghost">Tandai dikembalikan</button>
+       <span class="muted" style="font-size:13px">Menunggu diambil</span>
+      @elseif($o->status === 'picked_up')
+       <span class="muted" style="font-size:13px">Menunggu dikembalikan</span>
       @else
        <span class="muted">—</span>
       @endif

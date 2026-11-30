@@ -33,6 +33,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::get('/orders/{order}/status', [OrderController::class, 'status'])->name('orders.status');
     Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
+    Route::post('/orders/{order}/pickup', [OrderController::class, 'pickup'])->name('orders.pickup');
+    Route::post('/orders/{order}/return', [OrderController::class, 'giveBack'])->name('orders.return');
+    Route::get('/orders/{order}/photo/{type}', [OrderController::class, 'photo'])->whereIn('type', ['pickup', 'return'])->name('orders.photo');
 
     Route::prefix('admin')->name('admin.')->middleware(AdminOnly::class)->group(function () {
         Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
