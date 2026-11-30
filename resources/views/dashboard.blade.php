@@ -1,36 +1,76 @@
 <x-app-layout>
-<section class="hero" style="min-height:36vh">
- @include('partials.lens',['w'=>260])
- <h1 class="mega" style="font-size:clamp(44px,11vw,170px)">Halo, {{ \Illuminate\Support\Str::before(auth()->user()->name, ' ') }}</h1>
-</section>
-<div class="mq"><span>{{ str_repeat('DASHBOARD ✦ KERANJANG ✦ BAYAR ✦ AMBIL ✦ ', 14) }}</span></div>
-<div class="sec" style="padding-bottom:56px">
- @if(session('ok'))<div class="bg-green-100 p-3" style="margin-top:16px">{{ session('ok') }}</div>@endif
- @if($errors->any())<div class="bg-red-100 p-3" style="margin-top:16px">{{ $errors->first() }}</div>@endif
- <div class="rowh"><span class="mono">Pesanan saya</span><a class="btn" href="{{ route('catalog') }}">+ Sewa peralatan</a></div>
- <div class="tabs">
-  @foreach($tabs as $k => $t)<a class="tab {{ $tab === $k ? 'on' : '' }}" href="{{ route('dashboard', ['tab' => $k]) }}">{{ $t[0] }}<small>{{ $counts[$k] }}</small></a>@endforeach
+<x-slot name="title">Pesanan saya</x-slot>
+@php
+ $tgl = fn ($d) => \Illuminate\Support\Carbon::parse($d)->locale('id')->translatedFormat('j M Y');
+ $periode = fn ($a, $b) => $a->isSameDay($b) ? $tgl($a) : ($a->isSameYear($b) ? \Illuminate\Support\Carbon::parse($a)->locale('id')->translatedFormat('j M') . ' – ' . $tgl($b) : $tgl($a) . ' – ' . $tgl($b));
+ $first = \Illuminate\Support\Str::before(auth()->user()->name, ' ');
+ $notes = [
+  'pending_payment' => 'Selesaikan pembayaran supaya pesanan diproses.',
+  'waiting_confirmation' => 'Pembayaran diterima. Admin sedang mengecek pesananmu.',
+  'approved' => 'Pesanan disetujui, alat sudah dapat diambil. Tunjukkan kode pesanan saat pengambilan.',
+  'returned' => 'Alat sudah dikembalikan. Terima kasih sudah menyewa!',
+  'cancelled' => 'Pesanan dibatalkan dan tidak ditagih.',
+  'rejected' => 'Pesanan ditolak. Admin akan menghubungimu soal pengembalian dana.',
+ ];
+ $empty = [
+  'unpaid' => 'Tidak ada pesanan yang menunggu pembayaran.',
+  'paid' => 'Belum ada pesanan yang sudah dibayar.',
+  'done' => 'Belum ada pesanan yang selesai.',
+  'cancelled' => 'Tidak ada pesanan yang dibatalkan.',
+ ];
+@endphp
+
+<div class="wrap ph">
+ <span class="mono muted">Pesanan saya</span>
+ <h1>Halo, {{ $first }}.</h1>
+ <p>Pantau semua sewaanmu di sini, dari menunggu pembayaran sampai alat dikembalikan.</p>
+</div>
+
+<div class="wrap" style="padding-bottom:64px">
+ @if($errors->any())<div class="alert bad" style="margin-bottom:16px">{{ $errors->first() }}</div>@endif
+ <div class="row" style="justify-content:space-between">
+  <nav class="tabs" aria-label="Status pesanan">
+   @foreach($tabs as $k => $t)
+    <a class="tab {{ $tab === $k ? 'on' : '' }}" href="{{ route('dashboard', ['tab' => $k]) }}">{{ $t[0] }}<small>{{ $counts[$k] }}</small></a>
+   @endforeach
+  </nav>
+  <a class="btn" href="{{ route('catalog') }}">+ Sewa alat</a>
  </div>
- <div class="cells" style="margin-top:12px">
- @forelse($orders as $o)
-  <div class="cell" style="min-height:250px">
-   <span class="st st-{{ $o->status }}">{{ $o->label() }}</span>
-   <b>{{ $o->code }}</b>
-   <span class="mono" style="color:var(--mut)">{{ $o->start_date->format('d M') }} → {{ $o->end_date->format('d M Y') }}</span>
-   <p class="desc">@foreach($o->items as $it){{ $it->equipment->name }} ×{{ $it->qty }}@if(! $loop->last), @endif @endforeach</p>
-   <span class="price">Rp{{ number_format($o->total,0,',','.') }}</span>
-   @if($o->status === 'approved')<p class="mono" style="color:#0a7a3d;margin:0">✓ Pesanan disetujui, silakan ambil peralatan.</p>@endif
-   <div style="margin-top:auto;display:flex;gap:8px;flex-wrap:wrap">
-    <a class="btn {{ $o->status === 'pending_payment' ? '' : 'o' }}" href="{{ route('orders.show', $o) }}">{{ $o->status === 'pending_payment' ? 'Bayar sekarang' : 'Detail' }}</a>
-    @if($o->status === 'pending_payment')
-     <form method="POST" action="{{ route('orders.cancel', $o) }}" onsubmit="return confirm('Batalkan pesanan ini?')">@csrf<button class="btn o">Batalkan</button></form>
-    @endif
-   </div>
+
+ @if($orders->count())
+ <div class="orders">
+  @foreach($orders as $o)
+   <article class="order reveal">
+    <div class="order-top">
+     @include('partials.status', ['st' => $o->status])
+     <span class="mono muted">{{ $o->code }}</span>
+    </div>
+    <b style="font-size:17px">{{ $periode($o->start_date, $o->end_date) }}</b>
+    <p class="muted" style="margin:0;font-size:14px">
+     @foreach($o->items as $it){{ $it->equipment->name }} ×{{ $it->qty }}@if(! $loop->last), @endif @endforeach
+    </p>
+    <div class="price">Rp{{ number_format($o->total, 0, ',', '.') }}</div>
+    <p class="note">
+     {{ $notes[$o->status] ?? '' }}
+     @if($o->status === 'pending_payment' && $o->expires_at) Batas bayar pukul {{ $o->expires_at->format('H:i') }}. @endif
+    </p>
+    <div class="order-actions">
+     @if($o->status === 'pending_payment')
+      <a class="btn sm" href="{{ route('orders.show', $o) }}">Bayar sekarang</a>
+      <form method="POST" action="{{ route('orders.cancel', $o) }}" data-confirm="Batalkan pesanan {{ $o->code }}?">@csrf<button class="btn sm danger">Batalkan</button></form>
+     @else
+      <a class="btn sm ghost" href="{{ route('orders.show', $o) }}">Lihat detail</a>
+     @endif
+    </div>
+   </article>
+  @endforeach
+ </div>
+ @else
+  <div class="empty" style="margin-top:20px">
+   <b>{{ $empty[$tab] ?? 'Belum ada pesanan.' }}</b>
+   <p style="margin:0 0 18px">Mulai dari katalog untuk menyewa alat.</p>
+   <a class="btn" href="{{ route('catalog') }}">Buka katalog →</a>
   </div>
- @empty
-  <div class="cell" style="grid-column:1/-1;min-height:140px;justify-content:center;align-items:flex-start">
-   <b>Tidak ada pesanan di kategori ini.</b><a class="btn" href="{{ route('catalog') }}">Lihat katalog →</a></div>
- @endforelse
- </div>
+ @endif
 </div>
 </x-app-layout>
